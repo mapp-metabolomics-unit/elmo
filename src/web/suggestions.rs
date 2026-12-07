@@ -1,16 +1,28 @@
 #[path = "suggestion_names.rs"]
 mod names;
 
-use futures::future::{Either, select};
+use crate::wikidata;
+use futures::{
+    future::{AbortHandle, Abortable},
+    lock::Mutex,
+};
 use gloo_net::http::Request;
-use gloo_timers::future::TimeoutFuture;
 use serde::{Deserialize, de::DeserializeOwned};
-use std::collections::BTreeMap;
-use web_sys::{AbortController, AbortSignal};
+use std::{
+    cell::RefCell,
+    collections::{BTreeMap, HashMap},
+    rc::Rc,
+};
+use wasm_bindgen_futures::spawn_local;
 use yew::prelude::*;
 
 const UNAVAILABLE: &str = "Wikidata suggestions are unavailable. Try again or use the search link.";
 type Candidates = Vec<(usize, String, String)>;
+
+thread_local! {
+    static QUEUE: Rc<Mutex<()>> = Rc::new(Mutex::new(()));
+    static FOUND: RefCell<HashMap<String, Candidates>> = RefCell::new(HashMap::new());
+}
 
 #[derive(Deserialize)]
 struct Reply<Payload> {
@@ -69,23 +81,27 @@ struct DataValue {
 async fn request<Payload: DeserializeOwned, const COUNT: usize>(
     parameters: [(&str, &str); COUNT],
     identifier: &str,
-    signal: &AbortSignal,
+    waiting: &dyn Fn(u32),
 ) -> Result<Payload, &'static str> {
-    let response = Request::get("https://www.wikidata.org/w/api.php")
-        .query([
-            ("origin", "*"),
-            ("format", "json"),
-            ("requestid", identifier),
-        ])
-        .query(parameters)
-        .abort_signal(Some(signal))
-        .send()
-        .await
-        .map_err(|_| UNAVAILABLE)?;
-    if !response.ok() {
-        return Err(UNAVAILABLE);
-    }
-    let reply: Reply<Payload> = response.json().await.map_err(|_| UNAVAILABLE)?;
+    let reply: Reply<Payload> = wikidata::retrying(
+        |signal| async move {
+            let response = Request::get("https://www.wikidata.org/w/api.php")
+                .header("Api-User-Agent", wikidata::API_USER_AGENT)
+                .query([
+                    ("origin", "*"),
+                    ("format", "json"),
+                    ("requestid", identifier),
+                ])
+                .query(parameters)
+                .abort_signal(Some(&signal))
+                .send()
+                .await?;
+            Ok(wikidata::successful(response)?.json().await?)
+        },
+        |seconds, _| waiting(seconds),
+    )
+    .await
+    .map_err(|_| UNAVAILABLE)?;
     (reply.requestid == identifier)
         .then_some(reply.payload)
         .ok_or(UNAVAILABLE)
@@ -94,7 +110,7 @@ async fn request<Payload: DeserializeOwned, const COUNT: usize>(
 async fn search(
     term: &str,
     identifier: &str,
-    signal: &AbortSignal,
+    waiting: &dyn Fn(u32),
 ) -> Result<Candidates, &'static str> {
     let query = names::query(term)
         .ok_or("Enter a scientific name to find suggestions, or use the search link.")?;
@@ -108,11 +124,11 @@ async fn search(
             ("srprop", ""),
         ],
         identifier,
-        signal,
+        waiting,
     )
     .await?;
     let lowercase_term = term.trim().to_lowercase();
-    let candidates = rank_hits(hits.query, &lowercase_term, identifier, signal).await?;
+    let candidates = rank_hits(hits.query, &lowercase_term, identifier, waiting).await?;
     if !candidates.is_empty() {
         return Ok(candidates);
     }
@@ -128,17 +144,17 @@ async fn search(
             ("limit", "16"),
         ],
         identifier,
-        signal,
+        waiting,
     )
     .await?;
-    rank_hits(nearby, &lowercase_term, identifier, signal).await
+    rank_hits(nearby, &lowercase_term, identifier, waiting).await
 }
 
 async fn rank_hits(
     hits: Hits,
     lowercase_term: &str,
     identifier: &str,
-    signal: &AbortSignal,
+    waiting: &dyn Fn(u32),
 ) -> Result<Candidates, &'static str> {
     let mut identifiers = Vec::new();
     for hit in hits.search.into_iter().take(16) {
@@ -162,7 +178,7 @@ async fn rank_hits(
             ("props", "claims"),
         ],
         identifier,
-        signal,
+        waiting,
     )
     .await?;
     let mut candidates = Vec::new();
@@ -206,7 +222,7 @@ pub(super) struct Props {
     pub(super) onchoose: Callback<String>,
 }
 
-struct Pending(AbortController);
+struct Pending(AbortHandle);
 
 impl Drop for Pending {
     fn drop(&mut self) {
@@ -217,22 +233,42 @@ impl Drop for Pending {
 pub(super) struct Suggestions {
     generation: u64,
     pending: Option<Pending>,
+    waiting: Option<u32>,
     result: Option<Result<Candidates, &'static str>>,
 }
 
 pub(super) enum Message {
     Search,
+    Waiting(u64, u32),
     Answer(u64, Result<Candidates, &'static str>),
+}
+
+/// Searches one term at a time across the page, reusing earlier successful searches.
+async fn queued_search(
+    term: &str,
+    identifier: &str,
+    waiting: &dyn Fn(u32),
+) -> Result<Candidates, &'static str> {
+    let queue = QUEUE.with(Rc::clone);
+    let _turn = queue.lock().await;
+    if let Some(found) = FOUND.with_borrow(|found| found.get(term).cloned()) {
+        return Ok(found);
+    }
+    let candidates = search(term, identifier, waiting).await?;
+    FOUND.with_borrow_mut(|found| found.insert(term.to_owned(), candidates.clone()));
+    Ok(candidates)
 }
 
 impl Component for Suggestions {
     type Properties = Props;
     type Message = Message;
 
-    fn create(_: &Context<Self>) -> Self {
+    fn create(context: &Context<Self>) -> Self {
+        context.link().send_message(Message::Search);
         Self {
             generation: 0,
             pending: None,
+            waiting: None,
             result: None,
         }
     }
@@ -240,7 +276,9 @@ impl Component for Suggestions {
     fn changed(&mut self, context: &Context<Self>, previous: &Props) -> bool {
         if previous.term != context.props().term {
             self.pending = None;
+            self.waiting = None;
             self.result = None;
+            context.link().send_message(Message::Search);
         }
         true
     }
@@ -248,33 +286,35 @@ impl Component for Suggestions {
     fn update(&mut self, context: &Context<Self>, message: Message) -> bool {
         match message {
             Message::Search if self.pending.is_none() => {
-                let Ok(controller) = AbortController::new() else {
-                    self.result = Some(Err(UNAVAILABLE));
-                    return true;
-                };
                 self.generation += 1;
                 let generation = self.generation;
-                let signal = controller.signal();
-                self.pending = Some(Pending(controller));
+                let (handle, registration) = AbortHandle::new_pair();
+                self.pending = Some(Pending(handle));
+                self.waiting = None;
                 self.result = None;
                 let term = context.props().term.clone();
-                let deadline = TimeoutFuture::new(12_000);
-                context.link().send_future(async move {
-                    let identifier = generation.to_string();
-                    let pending = std::pin::pin!(search(&term, &identifier, &signal));
-                    let result = match select(deadline, pending).await {
-                        Either::Left(_) => {
-                            Err("Wikidata suggestions timed out. Try again or use the search link.")
-                        }
-                        Either::Right((result, _)) => result,
+                let link = context.link().clone();
+                spawn_local(async move {
+                    let work = async {
+                        let identifier = generation.to_string();
+                        let waiting =
+                            |seconds| link.send_message(Message::Waiting(generation, seconds));
+                        let result = queued_search(&term, &identifier, &waiting).await;
+                        link.send_message(Message::Answer(generation, result));
                     };
-                    Message::Answer(generation, result)
+                    let _ = Abortable::new(work, registration).await;
                 });
+            }
+            Message::Waiting(generation, seconds)
+                if generation == self.generation && self.pending.is_some() =>
+            {
+                self.waiting = Some(seconds);
             }
             Message::Answer(generation, result)
                 if generation == self.generation && self.pending.is_some() =>
             {
                 self.pending = None;
+                self.waiting = None;
                 self.result = Some(result);
             }
             _ => return false,
@@ -289,7 +329,10 @@ impl Component for Suggestions {
             urlencoding::encode(&properties.term)
         );
         let feedback = match &self.result {
-            Some(Err(message)) => html! { <span>{*message}</span> },
+            Some(Err(message)) => html! { <>
+                <span>{*message}</span>{" "}
+                <button type="button" onclick={context.link().callback(|_| Message::Search)}>{"Search again"}</button>
+            </> },
             Some(Ok(candidates)) if candidates.is_empty() => {
                 html! { <span>{"No similar Wikidata taxon names found."}</span> }
             }
@@ -301,12 +344,15 @@ impl Component for Suggestions {
                     html! { <li><i>{name}</i>{" ("}<a href={format!("https://www.wikidata.org/wiki/{item}")} target="_blank" rel="noopener noreferrer">{item}</a>{") "}<button type="button" aria-label={format!("Use {name}")} {onclick}>{"Use"}</button></li> }
                 })}</ul>
             </> },
-            None if self.pending.is_some() => html! { <span>{"Searching Wikidata…"}</span> },
-            None => Html::default(),
+            None => match self.waiting {
+                Some(seconds) => html! {
+                    <span>{format!("Wikidata is busy. Searching again in {seconds} seconds…")}</span>
+                },
+                None => html! { <span>{"Searching Wikidata for similar taxon names…"}</span> },
+            },
         };
         html! { <div class="taxon-suggestions">
-            <a {href} target="_blank" rel="noopener noreferrer">{"Search on Wikidata"}</a>{" "}
-            <button type="button" disabled={self.pending.is_some()} onclick={context.link().callback(|_| Message::Search)}>{"Find similar taxon names"}</button>
+            <a {href} target="_blank" rel="noopener noreferrer">{"Search on Wikidata"}</a>
             <div aria-live="polite">{feedback}</div>
         </div> }
     }

@@ -2,7 +2,7 @@
 
 A Wikidata choice resolves an ambiguous trimmed scientific name for every occurrence in the sheet. It affects the verified export and leaves the editable names untouched. A supplied QID that disagrees with the match stays a cell-level finding. An ordinary batch replacement matches the entire value in one selected column, including case and whitespace.
 
-Structural checks run synchronously. Findings block remote validation until corrected. A structurally valid sheet can finish immediately if every required name is cached. `NA` and `ND` require no lookup. Otherwise validation waits for 350 milliseconds of quiet, then queries the uncached trimmed names exactly as written. At most three Wikidata lookups run concurrently, each with a 15 second deadline.
+Structural checks run synchronously. Findings block remote validation until corrected. A structurally valid sheet can finish immediately if every required name is cached. `NA` and `ND` require no lookup. Otherwise validation waits for 350 milliseconds of quiet, then queries the uncached trimmed names exactly as written. Names go to Wikidata in batches of 50, one batch at a time, so a typical sheet needs one request. Each attempt has a 15 second deadline. A throttled, failed or timed-out batch is retried after 5, 15 and 40 seconds, which spans Wikidata's one-minute quota window. After the third retry its names are reported as unverified. Every request identifies the workbench with an `Api-User-Agent` header.
 
 Validation and import have independent operation numbers. The two tables compose when a file is being read or a worksheet is being selected. A file read never interrupts checks on the visible research sheet. Import status appears alongside the import controls.
 
@@ -14,11 +14,14 @@ Validation and import have independent operation numbers. The two tables compose
 | Apply or undo a Wikidata choice | Accept a candidate from the current review or undo the last choice, keep other choices and check the sheet | Ignore new choices. A current undo cancels the timer and checks the sheet | Ignore new choices. A current undo aborts the batch and checks the sheet |
 | Replace with pasted text, example, new sheet, imported file or worksheet | Check the replacement immediately | Cancel the timer and check the replacement | Abort the batch and check the replacement |
 | Retry lookup | Retry failed and empty lookups for the current sheet | Ignore | Ignore |
+| Wikidata throttles, fails or times out a batch | Ignore | Ignore | For the current operation, show the wait and retry count, then retry the batch. After the third retry, record its names as unverified |
 | Inspect a finding, scroll, zoom, size columns, select a column in the type picker, set or clear header filters, leave an edited cell, type a batch draft or use the independent search helper | Leave validation, undo and download alone | Same | Same |
 | Download | Permit only the verified snapshot of the current sheet | Unavailable | Unavailable |
 | Timer fires | Ignore | Start the uncached batch for this operation | Ignore |
 | Wikidata batch finishes | Ignore | Ignore | Accept only the current operation number. Produce findings, review groups or the verified export |
 | Component closes | Release resources | Abort the timer | Abort the batch |
+
+Each unmatched name in the findings searches for similar Wikidata taxon names as soon as its finding appears. Searches across the sheet run one at a time and use the same retry schedule. Removing the finding or changing the name abandons its search, including a queued one. Suggestions never change the sheet until a researcher chooses one.
 
 | Event or job | No import | Reading file | Choosing worksheet |
 | --- | --- | --- | --- |
