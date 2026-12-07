@@ -17,9 +17,8 @@ use crate::{
     wikidata,
 };
 use futures::{
-    StreamExt,
     future::{AbortHandle, Abortable, Either, select},
-    pin_mut, stream,
+    pin_mut,
 };
 use gloo_timers::future::TimeoutFuture;
 use wasm_bindgen::JsCast;
@@ -69,6 +68,10 @@ impl Job {
         spawn_local(async move {
             let _ = Abortable::new(future, registration).await;
         });
+    }
+
+    fn is_current(&self, number: u64) -> bool {
+        self.number == number && self.handle.is_some()
     }
 
     fn finish(&mut self, number: u64) -> bool {
@@ -205,6 +208,7 @@ pub enum Message {
     Paste,
     Verify,
     WikidataVerified(u64, WikidataResolutions),
+    WikidataWaiting(u64, u32, usize),
     Cancel,
     Download,
     Filter(usize, String),
@@ -314,27 +318,43 @@ impl Workbench {
             self.notice = "Correct the highlighted fields to continue.".into();
             return;
         }
-        let mut names = lookup_terms(&self.sheet);
-        names.retain(|name| !self.wikidata_cache.contains_key(name));
+        let names: Vec<String> = lookup_terms(&self.sheet)
+            .into_iter()
+            .filter(|name| !self.wikidata_cache.contains_key(name))
+            .collect();
         if names.is_empty() {
             self.finish_validation();
             return;
         }
-        self.notice = format!(
-            "Checking {} scientific names against Wikidata taxon name (P225)…",
-            names.len()
-        );
+        self.notice = match names.len() {
+            1 => "Checking 1 scientific name against Wikidata taxon name (P225)…".into(),
+            count => {
+                format!("Checking {count} scientific names against Wikidata taxon name (P225)…")
+            }
+        };
         let link = context.link().clone();
         self.validation.start(move |number| async move {
             TimeoutFuture::new(VALIDATION_DEBOUNCE_MS).await;
-            let results = stream::iter(names)
-                .map(|name| async move {
-                    let result = wikidata::lookup(&name).await;
-                    (name, result)
+            let mut results = WikidataResolutions::new();
+            for batch in names.chunks(wikidata::BATCH_SIZE) {
+                let terms: Vec<&str> = batch.iter().map(String::as_str).collect();
+                let answer = wikidata::lookup(&terms, |seconds, retry| {
+                    link.send_message(Message::WikidataWaiting(number, seconds, retry));
                 })
-                .buffer_unordered(3)
-                .collect()
                 .await;
+                match answer {
+                    Ok(matches) => results.extend(
+                        matches
+                            .into_iter()
+                            .map(|(name, identifiers)| (name, Ok(identifiers))),
+                    ),
+                    Err(message) => results.extend(
+                        batch
+                            .iter()
+                            .map(|name| (name.clone(), Err(message.clone()))),
+                    ),
+                }
+            }
             link.send_message(Message::WikidataVerified(number, results));
         });
     }
@@ -756,6 +776,17 @@ impl Workbench {
 
 /// Handlers for validation, Wikidata choices, batch edits and column types.
 impl Workbench {
+    fn wait_for_wikidata(&mut self, number: u64, seconds: u32, retry: usize) -> bool {
+        if !self.validation.is_current(number) {
+            return false;
+        }
+        self.notice = format!(
+            "Wikidata is busy. Retry {retry} of {} in {seconds} seconds…",
+            wikidata::RETRIES
+        );
+        true
+    }
+
     fn finish_lookup(&mut self, number: u64, results: WikidataResolutions) -> bool {
         if !self.validation.finish(number) {
             return false;
@@ -1023,6 +1054,9 @@ impl Component for Workbench {
                 self.finish_file_read(context, number, &filename, result)
             }
             Message::WikidataVerified(number, results) => self.finish_lookup(number, results),
+            Message::WikidataWaiting(number, seconds, retry) => {
+                self.wait_for_wikidata(number, seconds, retry)
+            }
             Message::Worksheet(name) => self.choose_worksheet(context, &name),
             Message::Scroll(bucket) => self.scroll(bucket),
             Message::LeaveCell(row) => self.leave_cell(row),
