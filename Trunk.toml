@@ -1,0 +1,6 @@
+[build]
+filehash = true
+public_url = "./"
+
+[serve]
+addresses = ["127.0.0.1"]
