@@ -1,11 +1,14 @@
 # elmo
 
 [![Check](https://github.com/mapp-metabolomics-unit/elmo/actions/workflows/check.yml/badge.svg)](https://github.com/mapp-metabolomics-unit/elmo/actions/workflows/check.yml)
+[![Pages](https://github.com/mapp-metabolomics-unit/elmo/actions/workflows/pages.yml/badge.svg)](https://mapp-metabolomics-unit.github.io/elmo/)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
 `elmo` checks the sample sheet that links each mass spectrometry file to its sample metadata, for the MAPP metabolomics unit. It runs in the browser as Rust compiled to WebAssembly. It is not published on `crates.io`.
 
 ## Use the workbench
+
+Open **[mapp-metabolomics-unit.github.io/elmo](https://mapp-metabolomics-unit.github.io/elmo/)** in a current browser. Nothing needs installing.
 
 Import an `XLSX`, `CSV` or `TSV` sheet, paste a table with its headers, or select acquisition files to add their names. **Load example** opens a synthetic batch. Cells are checked as you edit, and **Download TSV** becomes available when the sheet passes.
 
