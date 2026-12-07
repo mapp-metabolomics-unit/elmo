@@ -1,0 +1,38 @@
+[package]
+name = "elmo"
+version = "0.1.0"
+edition = "2024"
+description = "A browser-local sample metadata validator for the MAPP metabolomics unit"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/mapp-metabolomics-unit/elmo"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+calamine = "0.31"
+chrono = { version = "0.4", default-features = false }
+csv = "1"
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+[dev-dependencies]
+serde_json = "1"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+futures = "0.3"
+gloo-file = { version = "0.3", features = ["futures"] }
+gloo-net = "0.6"
+gloo-timers = { version = "0.3", features = ["futures"] }
+js-sys = "0.3"
+urlencoding = "2"
+wasm-bindgen = "0.2"
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["AbortController", "AbortSignal", "Blob", "BlobPropertyBag", "CanvasRenderingContext2d", "CssStyleDeclaration", "Document", "Element", "File", "FileList", "FormData", "HtmlAnchorElement", "HtmlCanvasElement", "HtmlElement", "HtmlFormElement", "HtmlInputElement", "HtmlSelectElement", "HtmlTextAreaElement", "TextMetrics", "Url", "Window"] }
+yew = { version = "0.21", features = ["csr"] }
+
+[lints.clippy]
+all = { level = "deny", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
