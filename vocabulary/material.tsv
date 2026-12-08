@@ -1,0 +1,35 @@
+label	ontology_curie	ontology_iri	ontology_label
+leaf	PO:0025034	http://purl.obolibrary.org/obo/PO_0025034	leaf
+stem	PO:0009047	http://purl.obolibrary.org/obo/PO_0009047	stem
+root	PO:0009005	http://purl.obolibrary.org/obo/PO_0009005	root
+flower	PO:0009046	http://purl.obolibrary.org/obo/PO_0009046	flower
+fruit	PO:0009001	http://purl.obolibrary.org/obo/PO_0009001	fruit
+seed	PO:0009010	http://purl.obolibrary.org/obo/PO_0009010	seed
+bark	PO:0004518	http://purl.obolibrary.org/obo/PO_0004518	bark
+wood	PO:0005848	http://purl.obolibrary.org/obo/PO_0005848	secondary xylem
+whole plant	PO:0000003	http://purl.obolibrary.org/obo/PO_0000003	whole plant
+plant cuticle	PO:0000022	http://purl.obolibrary.org/obo/PO_0000022	plant cuticle
+blood plasma	UBERON:0001969	http://purl.obolibrary.org/obo/UBERON_0001969	blood plasma
+blood serum	UBERON:0001977	http://purl.obolibrary.org/obo/UBERON_0001977	blood serum
+whole blood	UBERON:0000178	http://purl.obolibrary.org/obo/UBERON_0000178	blood
+urine	UBERON:0001088	http://purl.obolibrary.org/obo/UBERON_0001088	urine
+feces	UBERON:0001988	http://purl.obolibrary.org/obo/UBERON_0001988	feces
+saliva	UBERON:0001836	http://purl.obolibrary.org/obo/UBERON_0001836	saliva
+liver	UBERON:0002107	http://purl.obolibrary.org/obo/UBERON_0002107	liver
+brain	UBERON:0000955	http://purl.obolibrary.org/obo/UBERON_0000955	brain
+muscle	UBERON:0002385	http://purl.obolibrary.org/obo/UBERON_0002385	muscle tissue
+adipose tissue	UBERON:0001013	http://purl.obolibrary.org/obo/UBERON_0001013	adipose tissue
+whole body	BTO:0001489	http://purl.obolibrary.org/obo/BTO_0001489	whole body
+wing	UBERON:0000023	http://purl.obolibrary.org/obo/UBERON_0000023	wing
+animal cuticle	UBERON:0001002	http://purl.obolibrary.org/obo/UBERON_0001002	cuticle
+mycelium	FAO:0000011	http://purl.obolibrary.org/obo/FAO_0000011	mycelium
+fruiting body	FAO:0000007	http://purl.obolibrary.org/obo/FAO_0000007	fruitbody
+microbial culture	PREFER:0000206	http://purl.obolibrary.org/obo/PREFER_0000206	microbial culture
+culture supernatant	OBI:1000023	http://purl.obolibrary.org/obo/OBI_1000023	cell culture supernatant
+cell pellet	OBI:1000024	http://purl.obolibrary.org/obo/OBI_1000024	cell pellet
+culture medium	OBI:0000079	http://purl.obolibrary.org/obo/OBI_0000079	culture medium
+soil	ENVO:00001998	http://purl.obolibrary.org/obo/ENVO_00001998	soil
+water	ENVO:00002006	http://purl.obolibrary.org/obo/ENVO_00002006	liquid water
+sediment	ENVO:00002007	http://purl.obolibrary.org/obo/ENVO_00002007	sediment
+food product	FOODON:00001002	http://purl.obolibrary.org/obo/FOODON_00001002	food product
+chemical substance	CHEBI:59999	http://purl.obolibrary.org/obo/CHEBI_59999	chemical substance

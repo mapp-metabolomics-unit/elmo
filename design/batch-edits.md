@@ -12,7 +12,7 @@ Validation and import have independent operation numbers. The two tables compose
 | Edit a cell or header, add or remove rows or columns, move filename, add filenames, apply or undo a batch replacement | Invalidate the export and check the edited sheet | Cancel the timer and check the edit | Abort the batch and check the edit |
 | Declare a study column text or reset it to automatic | Invalidate the export and check the sheet with the current declarations | Cancel the timer and recheck | Abort the batch and recheck |
 | Apply or undo a Wikidata choice | Accept a candidate from the current review or undo the last choice, keep other choices and check the sheet | Ignore new choices. A current undo cancels the timer and checks the sheet | Ignore new choices. A current undo aborts the batch and checks the sheet |
-| Replace with pasted text, example, new sheet, imported file or worksheet | Check the replacement immediately | Cancel the timer and check the replacement | Abort the batch and check the replacement |
+| Replace with pasted text, either example, a new sheet, an imported file or a worksheet | Check the replacement immediately | Cancel the timer and check the replacement | Abort the batch and check the replacement |
 | Retry lookup | Retry failed and empty lookups for the current sheet | Ignore | Ignore |
 | Wikidata throttles, fails or times out a batch | Ignore | Ignore | For the current operation, show the wait and retry count, then retry the batch. After the third retry, record its names as unverified |
 | Inspect a finding, scroll, zoom, size columns, select a column in the type picker, set or clear header filters, leave an edited cell, type a batch draft or use the independent search helper | Leave validation, undo and download alone | Same | Same |
@@ -41,6 +41,19 @@ A batch replacement or Wikidata choice records one step of undo. Undoing a Wikid
 The editable sheet and the generated QID column are separate. Any data edit invalidates the generated column and its download. A supplied QID remains editable and must verify again. Replacing the sheet clears its lookup cache and all homonym decisions. Explicit Wikidata choices apply to the current sheet until a data edit.
 
 Text declarations belong to physical study columns on the open sheet. Moving or removing a column moves or removes its declaration. A declaration leaves Wikidata choices and batch undo intact. Replacing the sheet clears all declarations, including when reimporting a downloaded TSV. For a browser check, use `1`, `2`, `5`, `n` and `5n` in an otherwise valid study column. Automatic mode blocks download. Declaring the column text permits download with those values unchanged. Returning to automatic mode or reimporting the file blocks download again.
+
+The first header `sample_label` selects sample validation and the sample grid editors. All other first headers use acquisition validation. The table below gives the sample-specific inputs to the validation table. While a file is being read or a worksheet is waiting for selection, these controls are disabled as described in the import table.
+
+| Event or job | Idle, findings or downloadable | Waiting for quiet | Resolving Wikidata |
+| --- | --- | --- | --- |
+| Choose a label from a controlled dropdown | Check the edit | Cancel the timer and check the edit | Abort the batch and check the edit |
+| Enter or batch replace `amount` with `ND` | Set `amount_unit` and `amount_basis` to `ND` in the edited rows before checking | Cancel the timer and check all three values together | Abort the batch and check all three values together |
+| Change `amount` from `ND` to a number | Check the edit and ask for unit and basis | Cancel the timer and check the edit | Abort the batch and check the edit |
+| Load either example or create a new sheet | Use the selected example or the current kind's headers and check the replacement | Cancel the timer and check the replacement | Abort the batch and check the replacement |
+| Import or paste a sheet with inconsistent amount fields | Report the cells to correct | Cancel the timer and check the replacement | Abort the batch and check the replacement |
+| Acquisition filename controls or study text declarations | Unavailable | Unavailable | Unavailable |
+
+A sample edit invalidates the same choices, undo and download as any other cell edit. A sample batch edit records the amount and its companion cells in one undo. A sample study column always uses automatic inference so the downloaded TSV can be checked without editor settings. An omitted or empty Wikidata QID is filled during verification. A supplied identifier is checked for form and pairing before lookup.
 
 The visible row list contains source indices. Header filters combine by intersection and match case-insensitive substrings of displayed values, including verified identifiers. The active text editor stays mounted when typing stops its row matching a filter, until focus leaves the cell or the row scrolls outside the rendered window. Inspecting a hidden finding clears filters to reveal the target. Zoom changes cell dimensions and preserves the vertical reading position. Replacing the sheet or changing the column structure clears filters. A generated identifier filter expires when its column disappears. Downloads and batch edits always use the entire sheet.
 

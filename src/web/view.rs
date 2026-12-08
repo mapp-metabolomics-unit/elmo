@@ -1,5 +1,6 @@
 use super::{Message, Workbench, cell_id, column_style, grid, suggestions};
-use crate::column_types::{CellType, classify, is_study_field};
+use crate::column_types::{CellType, classify};
+use crate::sample_sheet::{Field, UNDETERMINED};
 use crate::sheet::{Finding, FindingKind};
 use crate::sorting::Direction;
 use std::collections::{HashMap, HashSet};
@@ -14,7 +15,7 @@ type Marks = HashMap<(usize, usize), &'static str>;
 impl Workbench {
     pub(super) fn workbench(&self, context: &Context<Self>) -> Html {
         html! { <>
-            <a class="skip-link" href="#editor">{"Skip to acquisition sheet"}</a>
+            <a class="skip-link" href="#editor">{"Skip to sheet"}</a>
             {app_bar()}
             <main id="workspace">
                 {self.import_panel(context)}
@@ -22,7 +23,7 @@ impl Workbench {
                     {self.sheet_panel(context)}
                     {self.validation_panel(context)}
                 </div>
-                {field_guide()}
+                {field_guide(self.is_sample())}
                 <footer>{"MAPP metabolomics unit"}<span>{"elmo / "}<i>{"Tonna galea"}</i></span></footer>
             </main>
         </> }
@@ -55,8 +56,11 @@ impl Workbench {
                 <div class="import-strip"><div class="import-title"><h2 id="import-heading">{"Start a sheet"}</h2><p>{"TSV, CSV or XLSX"}</p></div>
                     <div class="actions">
                         <label class={classes!("upload", "primary",busy.then_some("disabled"))}>{"Import metadata"}<input aria-label="Import metadata" type="file" accept=".tsv,.csv,.xlsx" onchange={import_file} disabled={busy}/></label>
-                        <label class={classes!("upload",busy.then_some("disabled"))}>{"Add acquisition filenames"}<input aria-label="Add acquisition filenames" type="file" accept=".mzML,.mzXML" multiple=true onchange={files} disabled={busy}/></label>
-                        <button disabled={busy} onclick={link.callback(|_|Message::Example)}>{"Load example"}</button>
+                        if !self.is_sample() {
+                            <label class={classes!("upload",busy.then_some("disabled"))}>{"Add acquisition filenames"}<input aria-label="Add acquisition filenames" type="file" accept=".mzML,.mzXML" multiple=true onchange={files} disabled={busy}/></label>
+                        }
+                        <button disabled={busy} onclick={link.callback(|_|Message::Example)}>{"Load acquisition example"}</button>
+                        <button disabled={busy} onclick={link.callback(|_|Message::SampleExample)}>{"Load sample example"}</button>
                     </div>
                 </div>
                 if !self.import_notice.is_empty() {
@@ -78,6 +82,7 @@ impl Workbench {
     }
 
     fn sheet_panel(&self, context: &Context<Self>) -> Html {
+        let sample = self.is_sample();
         let count = self.sheet.len().saturating_sub(1);
         let append_qids = self.download.is_some()
             && !self.sheet[0]
@@ -87,17 +92,22 @@ impl Workbench {
         let shown = self.visible_rows.len();
         html! {
             <section class="panel sheet-panel" id="editor" aria-labelledby="sheet-heading">
-                <header class="panel-heading"><h2 id="sheet-heading">{"Acquisition sheet"}</h2><span class="sheet-size">{format!("{count} {} · {display_width} {}", if count==1 {"row"} else {"rows"}, if display_width==1 {"column"} else {"columns"})}</span></header>
+                <header class="panel-heading"><h2 id="sheet-heading">{if sample {"Sample sheet"} else {"Acquisition sheet"}}</h2><span class="sheet-size">{format!("{count} {} · {display_width} {}", if count==1 {"row"} else {"rows"}, if display_width==1 {"column"} else {"columns"})}</span></header>
                 {self.sheet_actions(context)}
                 {self.grid_tools(context)}
                 <datalist id="sample-types"><option value="blank"/><option value="sample"/><option value="QC"/></datalist>
                 <span class="sr" id="column-sizing-help">{"Use Left and Right arrows to adjust by 16 pixels at 100% zoom. Press Enter or double-click to fit this column."}</span>
                 {self.grid(context, append_qids)}
-                if count == 0 {<div class="sheet-empty"><strong>{"No acquisitions yet"}</strong><p>{"Add a row to enter a filename, or import a sheet above."}</p></div>}
+                if count == 0 {
+                    <div class="sheet-empty">
+                        <strong>{if sample {"No samples yet"} else {"No acquisitions yet"}}</strong>
+                        <p>{if sample {"Add a row for each tube, or import a sheet above."} else {"Add a row to enter a filename, or import a sheet above."}}</p>
+                    </div>
+                }
                 if count > 0 && shown == 0 {<p class="sheet-empty">{"No rows match these filters."}</p>}
                 <div class="sheet-foot">{"Edit headers and cells directly. Filters show matching rows. Downloads include the entire sheet."}</div>
                 <div class="type-key" aria-label="Cell types"><strong>{"Cell types"}</strong><span class="type-number">{"Number"}</span><span class="type-boolean">{"Boolean"}</span><span class="type-date">{"Date"}</span><span class="type-datetime">{"Timestamp"}</span><span>{"Text"}</span><span class="type-missing">{"Missing"}</span></div>
-                {self.type_controls(context)}
+                if !sample { {self.type_controls(context)} }
                 {self.batch_editor(context)}
             </section>
         }
@@ -110,7 +120,7 @@ impl Workbench {
             <div class="sheet-tools"><div class="actions">
                 <button disabled={busy} onclick={link.callback(|_|Message::AddRow)}>{"+ Row"}</button>
                 <button disabled={busy} onclick={link.callback(|_|Message::AddColumn)}>{"+ Column"}</button>
-                if let Some(column)=self.sheet[0].iter().position(|name|name=="filename").filter(|column|*column>0) {
+                if let Some(column)=self.sheet[0].iter().position(|name|name=="filename").filter(|column|*column>0 && !self.is_sample()) {
                     <button disabled={busy} onclick={link.callback(move |_|Message::FilenameFirst(column))}>{"Move filename first"}</button>
                 }
             </div><button disabled={busy} onclick={link.callback(|_|Message::Clear)}>{"New sheet"}</button></div>
@@ -150,7 +160,7 @@ impl Workbench {
         });
         let table = Grid::new(self, link, append_qids);
         html! {
-            <div class="table-scroll" role="region" aria-label="Acquisition sheet grid" tabindex="0" ref={self.viewport.clone()} {onscroll}
+            <div class="table-scroll" role="region" aria-label={if self.is_sample() {"Sample sheet grid"} else {"Acquisition sheet grid"}} tabindex="0" ref={self.viewport.clone()} {onscroll}
                 style={format!("--row-height:{height}px;--grid-scale:{zoom}%;--grid-max:{}px", grid::MAX_VIEWPORT)}>
                 <table id="acquisition-grid" aria-labelledby="sheet-heading" aria-rowcount={(shown+1).to_string()}>
                     {table.columns()}
@@ -264,7 +274,8 @@ impl Workbench {
     /// Returns the canonical `sample_type` value that differs from the cell only in case or
     /// surrounding whitespace.
     fn sample_type_correction(&self, row: usize, column: usize) -> Option<&'static str> {
-        (row > 0
+        (!self.is_sample()
+            && row > 0
             && self.sheet[0]
                 .get(column)
                 .is_some_and(|name| name == "sample_type"))
@@ -294,13 +305,14 @@ impl Workbench {
     }
 }
 
-/// One render of the acquisition grid, holding what its header and body cells share.
+/// One render of the sheet grid, holding what its header and body cells share.
 struct Grid<'view> {
     workbench: &'view Workbench,
     link: &'view Scope<Workbench>,
     busy: bool,
     width: usize,
     append_qids: bool,
+    sample_amount: Option<usize>,
     window: Range<usize>,
     marks: Marks,
 }
@@ -319,6 +331,14 @@ impl<'view> Grid<'view> {
             busy: workbench.importing(),
             width: workbench.width(),
             append_qids,
+            sample_amount: workbench
+                .is_sample()
+                .then(|| {
+                    workbench.sheet[0]
+                        .iter()
+                        .position(|header| header == Field::AMOUNT.name())
+                })
+                .flatten(),
             window,
             marks,
         }
@@ -408,15 +428,45 @@ impl<'view> Grid<'view> {
             .or_else(|| workbench.sheet[row].get(column))
             .cloned()
             .unwrap_or_default();
-        let datatype = (row > 0).then(|| {
-            let text = workbench.text_columns.get(column) == Some(&true) || !is_study_field(field);
-            classify(&value, text)
-        });
+        let datatype = (row > 0).then(|| classify(&value, workbench.cell_is_text(column)));
         let title = datatype.map_or_else(
             || field.to_owned(),
             |kind| format!("{} · {value}", kind.label()),
         );
-        let suggestions = (row > 0 && field == "sample_type").then_some("sample-types");
+        let onblur = (workbench.pinned == Some(row))
+            .then(|| self.link.callback(move |_| Message::LeaveCell(row)));
+        let busy = self.busy;
+        if row > 0
+            && workbench.is_sample()
+            && let Some(field) = Field::from_header(field)
+        {
+            let amount_is_nd = self
+                .sample_amount
+                .and_then(|column| workbench.sheet[row].get(column))
+                .is_some_and(|value| value == UNDETERMINED);
+            if let Some(options) = field.choices(amount_is_nd) {
+                let listed = options.clone().any(|option| option == value);
+                let onchange = self.link.callback(move |event: Event| {
+                    Message::Set(
+                        row,
+                        column,
+                        event.target_unchecked_into::<HtmlSelectElement>().value(),
+                    )
+                });
+                return html! {
+                    <select id={cell_id(row,column)} aria-label={label} aria-invalid={severity.is_some().to_string()}
+                        class={classes!(datatype.map(CellType::class), severity)} {title}
+                        {onchange} {onblur} disabled={busy}>
+                        if !listed {
+                            <option value={value.clone()} selected=true disabled=true>{if value.is_empty() {"Choose…"} else {&value}}</option>
+                        }
+                        {for options.map(|option| html!{<option value={option} selected={option == value}>{option}</option>})}
+                    </select>
+                };
+            }
+        }
+        let suggestions =
+            (row > 0 && !workbench.is_sample() && field == "sample_type").then_some("sample-types");
         let oninput = self.link.callback(move |event: InputEvent| {
             Message::Set(
                 row,
@@ -424,9 +474,6 @@ impl<'view> Grid<'view> {
                 event.target_unchecked_into::<HtmlInputElement>().value(),
             )
         });
-        let onblur = (workbench.pinned == Some(row))
-            .then(|| self.link.callback(move |_| Message::LeaveCell(row)));
-        let busy = self.busy;
         html! {
             <input id={cell_id(row,column)} aria-label={label} aria-invalid={severity.is_some().to_string()}
                 class={classes!(datatype.map(CellType::class), severity)} {title} aria-description={datatype.map(CellType::label)} type="text" list={suggestions}
@@ -525,15 +572,25 @@ fn app_bar() -> Html {
     }
 }
 
-fn field_guide() -> Html {
+fn field_guide(sample: bool) -> Html {
     html! {
         <section class="guide" id="guide" aria-labelledby="guide-heading"><h2 id="guide-heading">{"Field guide"}</h2><dl>
-            <dt><code>{"filename"}</code></dt><dd>{"The first column. Use a unique acquisition filename ending in .mzML or .mzXML, including the exact capitalization. Adding files reads only their names."}</dd>
-            <dt><code>{"sample_type"}</code></dt><dd>{"Choose blank, sample, or QC. For an imported code such as BK, confirm the acquisition role before changing it."}</dd>
+            if sample {
+                <dt><code>{"sample_label"}</code></dt><dd>{"Use one unique client label per tube, with no leading or trailing spaces."}</dd>
+                <dt><code>{"material"}</code>{" and "}<code>{"sample_form"}</code></dt><dd>{"Choose what the material is and how it arrives, such as leaf and dry extract."}</dd>
+                <dt><code>{"amount"}</code></dt><dd>{"Enter a positive decimal, choose a unit, and mark the amount measured or estimated. Enter ND when the amount is undetermined."}</dd>
+            } else {
+                <dt><code>{"filename"}</code></dt><dd>{"The first column. Use a unique acquisition filename ending in .mzML or .mzXML, including the exact capitalization. Adding files reads only their names."}</dd>
+                <dt><code>{"sample_type"}</code></dt><dd>{"Choose blank, sample, or QC. For an imported code such as BK, confirm the acquisition role before changing it."}</dd>
+            }
             <dt><code>{"taxon_scientific_name"}</code></dt><dd>{"Enter the scientific name recorded on Wikidata. For mixed sources, separate the names with commas."}</dd>
             <dt><code>{"taxon_wikidata_qid"}</code></dt><dd>{"Validation fills this column using Wikidata’s taxon name property (P225). Mixed sources keep the same order. If several items match the exact name, inspect their Wikidata records and choose one. An identifier supplied in the sheet must match."}</dd>
-            <dt>{"Missing biological context"}</dt><dd><strong>{"NA · not applicable. "}</strong>{"No source organism applies, as in a solvent blank. "}<strong>{"ND · not determined. "}</strong>{"A biological source exists but its identity is unknown. Choose the value deliberately. A pooled QC with known source organisms should list them."}</dd>
-            <dt>{"Other columns"}</dt><dd>{"Keep study factors such as treatment or injection order. Every included column needs a unique name and a value for every acquisition. Remove unused columns explicitly."}</dd>
+            if sample {
+                <dt>{"Missing biological context"}</dt><dd><strong>{"NA · not applicable. "}</strong>{"No source organism applies. "}<strong>{"ND · not determined. "}</strong>{"The source organism is unknown."}</dd>
+            } else {
+                <dt>{"Missing biological context"}</dt><dd><strong>{"NA · not applicable. "}</strong>{"No source organism applies, as in a solvent blank. "}<strong>{"ND · not determined. "}</strong>{"A biological source exists but its identity is unknown. Choose the value deliberately. A pooled QC with known source organisms should list them."}</dd>
+            }
+            <dt>{"Other columns"}</dt><dd>{if sample {"Keep study factors such as treatment. Give each column a unique name and a value for every tube."} else {"Keep study factors such as treatment or injection order. Every included column needs a unique name and a value for every acquisition. Remove unused columns explicitly."}}</dd>
         </dl></section>
     }
 }

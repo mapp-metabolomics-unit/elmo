@@ -1,5 +1,6 @@
 use super::{Message, Workbench};
 use crate::column_types::is_study_field;
+use crate::sample_sheet::Field;
 use web_sys::{HtmlInputElement, HtmlSelectElement};
 use yew::prelude::*;
 
@@ -8,6 +9,16 @@ impl Workbench {
         self.sheet[0]
             .get(column)
             .is_some_and(|header| is_study_field(header))
+    }
+
+    pub(super) fn cell_is_text(&self, column: usize) -> bool {
+        if self.is_sample() {
+            return self.sheet[0].get(column).is_none_or(|header| {
+                !is_study_field(header)
+                    || Field::from_header(header).is_some_and(|field| field != Field::AMOUNT)
+            });
+        }
+        !self.is_study_column(column) || self.text_columns.get(column) == Some(&true)
     }
 
     pub(super) fn type_controls(&self, context: &Context<Self>) -> Html {

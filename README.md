@@ -4,13 +4,32 @@
 [![Pages](https://github.com/mapp-metabolomics-unit/elmo/actions/workflows/pages.yml/badge.svg)](https://mapp-metabolomics-unit.github.io/elmo/)
 [![License](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue.svg)](#license)
 
-`elmo` checks the sample sheet that links each mass spectrometry file to its sample metadata, for the MAPP metabolomics unit. It runs in the browser as Rust compiled to WebAssembly. It is not published on `crates.io`.
+`elmo` checks metadata for the MAPP metabolomics unit. Use a sample sheet for tubes submitted for analysis or an acquisition sheet for mass spectrometry files. The workbench runs in the browser as Rust compiled to WebAssembly. The native Rust library is available from this repository.
 
 ## Use the workbench
 
 Open **[mapp-metabolomics-unit.github.io/elmo](https://mapp-metabolomics-unit.github.io/elmo/)** in a current browser. Nothing needs installing.
 
-Import an `XLSX`, `CSV` or `TSV` sheet, paste a table with its headers, or select acquisition files to add their names. **Load example** opens a synthetic batch. Cells are checked as you edit, and **Download TSV** becomes available when the sheet passes.
+Import an `XLSX`, `CSV` or `TSV` sheet, paste a table with its headers, or select acquisition files to add their names. Load either synthetic example to explore the workbench. **Download TSV** becomes available when the sheet passes.
+
+### Sample sheet
+
+Use one row per tube. See the [synthetic leaf extract example](examples/sample-sheet.tsv).
+
+| Column | Rule |
+| --- | --- |
+| `sample_label` | First column. Use a unique, non-empty label with no leading or trailing space |
+| `taxon_scientific_name` | A Wikidata scientific name, comma-separated names for mixed sources, `NA` or `ND` |
+| `taxon_wikidata_qid` | Filled by exact Wikidata name matches |
+| `material` and `sample_form` | Choose what the sample is and how it arrives |
+| `amount` | A positive decimal or `ND` |
+| `amount_unit` | `mg`, `g`, `µL` or `mL`. Use `ND` when the amount is `ND` |
+| `amount_basis` | `measured` or `estimated`. Use `ND` when the amount is `ND` |
+| Study columns | A unique header, a value in every cell and one consistent type |
+
+Native callers can run `elmo::sample_sheet::check` on the downloaded `TSV`. The [vocabularies](vocabulary) include annotations from the [EBI Ontology Lookup Service](https://www.ebi.ac.uk/ols4/).
+
+### Acquisition sheet
 
 | Column | Rule |
 | --- | --- |

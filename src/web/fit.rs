@@ -1,4 +1,5 @@
 use super::{Workbench, document, grid};
+use crate::sample_sheet::Field;
 use wasm_bindgen::JsCast;
 use web_sys::{CanvasRenderingContext2d, CssStyleDeclaration, HtmlCanvasElement};
 
@@ -94,7 +95,13 @@ impl Workbench {
                     widest = widest.max(measure.measure_text(value).ok()?.width());
                 }
             }
-            let adornment = if name == "sample_type" { 24.0 } else { 0.0 };
+            let dropdown = self.is_sample()
+                && Field::from_header(name).is_some_and(|field| field.choices(false).is_some());
+            let adornment = if dropdown || name == "sample_type" {
+                24.0
+            } else {
+                0.0
+            };
             fitted = fitted.max((widest + 1.3 * em + 5.0 + adornment) * scale);
             self.set_width(column, Some(grid::MIN_WIDTH.max(whole_pixels(fitted)?)));
         }

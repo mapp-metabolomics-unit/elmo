@@ -1,0 +1,8 @@
+label	ontology_curie	ontology_iri	ontology_label
+fresh	FOODON:00004722	http://purl.obolibrary.org/obo/FOODON_00004722	fresh
+frozen	PATO:0001985	http://purl.obolibrary.org/obo/PATO_0001985	frozen
+dried	FOODON:00004723	http://purl.obolibrary.org/obo/FOODON_00004723	dried
+dry extract			
+extract in solution			
+fraction			
+pure compound			
