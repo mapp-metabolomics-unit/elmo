@@ -35,10 +35,10 @@ pub fn validate_with_text_columns(sheet: &Sheet, text_columns: &[bool]) -> Vec<F
 
 /// Error findings in the order the checks report them.
 #[derive(Default)]
-struct Errors(Vec<Finding>);
+pub(crate) struct Errors(pub(crate) Vec<Finding>);
 
 impl Errors {
-    fn report(&mut self, row: usize, column: usize, message: String) {
+    pub(crate) fn report(&mut self, row: usize, column: usize, message: String) {
         self.0.push(Finding {
             row,
             column,
@@ -77,7 +77,7 @@ fn validate_cells(
         errors.report(0, 0, "Add a header row starting with filename.".into());
         return errors.0;
     };
-    validate_headers(headers, &mut errors);
+    validate_headers(headers, "filename", &mut errors);
     let columns = ReservedColumns::locate(headers);
     for (required, position) in [
         ("sample_type", columns.sample_type),
@@ -99,10 +99,10 @@ fn validate_cells(
     errors.0
 }
 
-/// Requires `filename` first and a distinct, non-empty name for every column.
-fn validate_headers(headers: &[String], errors: &mut Errors) {
-    if headers.first().map(String::as_str) != Some("filename") {
-        errors.report(0, 0, "Name the first column filename.".into());
+/// Requires the key field first and a distinct, non-empty name for every column.
+pub(crate) fn validate_headers(headers: &[String], first: &str, errors: &mut Errors) {
+    if headers.first().map(String::as_str) != Some(first) {
+        errors.report(0, 0, format!("Name the first column {first}."));
     }
     let mut header_names = HashSet::new();
     for (column, header) in headers.iter().enumerate() {
@@ -186,7 +186,7 @@ fn validate_filename<'a>(
 }
 
 /// Requires every comma-separated taxon to be present, with `NA` and `ND` only on their own.
-fn validate_taxa(row: usize, column: usize, cell: &str, errors: &mut Errors) {
+pub(crate) fn validate_taxa(row: usize, column: usize, cell: &str, errors: &mut Errors) {
     let multiple = cell.contains(',');
     for entry in cell.split(',').map(str::trim) {
         if entry.is_empty() {

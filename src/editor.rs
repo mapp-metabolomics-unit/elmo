@@ -1,3 +1,4 @@
+use crate::sample_sheet;
 use crate::sheet::{self, Finding, FindingKind, Sheet};
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -299,6 +300,17 @@ fn write_row(
         .expect("writing to memory");
 }
 
+pub(crate) fn draft_findings(input: &Sheet, text_columns: &[bool]) -> Vec<Finding> {
+    if input
+        .first()
+        .is_some_and(|header| sample_sheet::is_sample_header(header))
+    {
+        sample_sheet::validate_draft(input)
+    } else {
+        sheet::validate_with_text_columns(input, text_columns)
+    }
+}
+
 /// Build a canonical export snapshot without rewriting the researcher's input.
 ///
 /// # Errors
@@ -312,7 +324,7 @@ pub fn review_export(
     review_export_with_text_columns(input, wikidata, choices, &[])
 }
 
-/// Builds a verified export using this sheet's positional text declarations.
+/// Builds a verified export using positional text declarations for acquisition sheets.
 /// Reimporting the TSV requires reapplying any declarations.
 ///
 /// # Errors
@@ -329,7 +341,7 @@ pub fn review_export_with_text_columns(
     choices: &BTreeMap<String, String>,
     text_columns: &[bool],
 ) -> Result<VerifiedSheet, Review> {
-    let findings = sheet::validate_with_text_columns(input, text_columns);
+    let findings = draft_findings(input, text_columns);
     if !findings.is_empty() {
         return Err(Review {
             findings,

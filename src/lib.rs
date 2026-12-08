@@ -17,12 +17,14 @@ pub mod import;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "web/quality/differences.rs"]
 mod pair_differences;
+pub mod sample_sheet;
 pub mod sheet;
 #[cfg(any(target_arch = "wasm32", test))]
 mod sorting;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "web/suggestion_names.rs"]
 mod suggestion_names;
+pub mod vocabulary;
 #[cfg(target_arch = "wasm32")]
 mod web;
 #[cfg(any(target_arch = "wasm32", test))]

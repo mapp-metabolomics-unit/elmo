@@ -120,16 +120,16 @@ thead .row-index { z-index: 3; background: #e4e7ed; }
 @media (any-pointer: coarse) {
   .data-header { --edge-width: 24px; }
 }
-.table-scroll input { border: 1px solid transparent; border-radius: 0; color: var(--ink); background: transparent; padding: 0 .65em; height: calc(var(--row-height) - 1px); font: inherit; }
+.table-scroll :is(input, select) { border: 1px solid transparent; border-radius: 0; color: var(--ink); background: transparent; padding: 0 .65em; height: calc(var(--row-height) - 1px); font: inherit; }
 .table-scroll .header-cell input { flex: 1 1 0; min-width: 0; width: 0; padding-inline: .25em 0; }
-td input { display: block; width: 100%; min-width: 0; }
+td :is(input, select) { display: block; width: 100%; min-width: 0; }
 .column-tools { display: flex; align-items: stretch; gap: .2em; padding: 0 .2em .25em; }
 .table-scroll .column-filter { flex: 1 1 0; width: 0; min-width: 0; border: 1px solid var(--control-border); border-radius: .25em; background: white; font-weight: normal; }
 .column-sort { flex: none; width: 1.55em; min-height: 0; padding: 0; font: inherit; line-height: 1; }
 .data-header[aria-sort] .column-sort { background: var(--accent-light); border-color: var(--accent); color: var(--accent); }
 .table-scroll output { display: block; padding-inline: .65em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.table-scroll input:hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--control-hover); }
-.table-scroll input:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; background: white; }
+.table-scroll :is(input, select):hover:not(:disabled) { box-shadow: inset 0 0 0 1px var(--control-hover); }
+.table-scroll :is(input, select):focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; background: white; }
 .type-key { display: flex; align-items: baseline; flex-wrap: wrap; gap: .2rem .85rem; padding: .25rem 1rem .55rem; font-size: .79rem; }
 .type-key span { font-family: var(--mono); }
 .type-key .type-number, .table-scroll .type-number { color: #19528a; }
@@ -137,8 +137,8 @@ td input { display: block; width: 100%; min-width: 0; }
 .type-key .type-date, .table-scroll .type-date { color: #735236; }
 .type-key .type-datetime, .table-scroll .type-datetime { color: #454b86; }
 .type-key .type-missing, .table-scroll .type-missing { color: var(--muted); font-style: italic; }
-.table-scroll input.warning { border-bottom-color: var(--warn); color: var(--warn); background: var(--warn-light); }
-.table-scroll input.error { border-bottom-color: var(--error); color: var(--error); background: var(--error-light); }
+.table-scroll :is(input, select).warning { border-bottom-color: var(--warn); color: var(--warn); background: var(--warn-light); }
+.table-scroll :is(input, select).error { border-bottom-color: var(--error); color: var(--error); background: var(--error-light); }
 .remove { width: 1.55em; height: 1.55em; min-height: 0; padding: 0; border-color: transparent; background: transparent; color: var(--muted); font: inherit; line-height: 1; vertical-align: middle; }
 .sheet-empty { padding: 1.4rem 1rem; font-size: .88rem; text-align: center; border-bottom: 1px solid var(--line); }
 .sheet-empty p { margin-top: .18rem; }

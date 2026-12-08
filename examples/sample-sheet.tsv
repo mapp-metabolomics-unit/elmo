@@ -1,0 +1,25 @@
+sample_label	taxon_scientific_name	taxon_wikidata_qid	material	sample_form	amount	amount_unit	amount_basis	treatment
+leaf-01	Solanum tuberosum	Q10998	leaf	dry extract	12.5	mg	measured	control
+leaf-02	Solanum tuberosum	Q10998	leaf	dry extract	13.1	mg	measured	control
+leaf-03	Solanum tuberosum	Q10998	leaf	dry extract	11.8	mg	measured	control
+leaf-04	Solanum tuberosum	Q10998	leaf	dry extract	12.3	mg	measured	control
+leaf-05	Solanum tuberosum	Q10998	leaf	dry extract	11.6	mg	measured	control
+leaf-06	Solanum tuberosum	Q10998	leaf	dry extract	12.7	mg	measured	control
+leaf-07	Solanum tuberosum	Q10998	leaf	dry extract	12.1	mg	measured	control
+leaf-08	Solanum tuberosum	Q10998	leaf	dry extract	13.4	mg	measured	control
+leaf-09	Solanum tuberosum	Q10998	leaf	dry extract	12.8	mg	measured	control
+leaf-10	Solanum tuberosum	Q10998	leaf	dry extract	11.9	mg	measured	control
+leaf-11	Solanum tuberosum	Q10998	leaf	dry extract	12.6	mg	measured	control
+leaf-12	Solanum tuberosum	Q10998	leaf	dry extract	13.2	mg	measured	control
+leaf-13	Solanum tuberosum	Q10998	leaf	dry extract	12.4	mg	estimated	treated
+leaf-14	Solanum tuberosum	Q10998	leaf	dry extract	11.7	mg	measured	treated
+leaf-15	Solanum tuberosum	Q10998	leaf	dry extract	12.9	mg	measured	treated
+leaf-16	Solanum tuberosum	Q10998	leaf	dry extract	13.3	mg	measured	treated
+leaf-17	Solanum tuberosum	Q10998	leaf	dry extract	12.2	mg	measured	treated
+leaf-18	Solanum tuberosum	Q10998	leaf	dry extract	11.5	mg	measured	treated
+leaf-19	Solanum tuberosum	Q10998	leaf	dry extract	13.0	mg	measured	treated
+leaf-20	Solanum tuberosum	Q10998	leaf	dry extract	12.5	mg	measured	treated
+leaf-21	Solanum tuberosum	Q10998	leaf	dry extract	11.8	mg	measured	treated
+leaf-22	Solanum tuberosum	Q10998	leaf	dry extract	12.7	mg	measured	treated
+leaf-23	Solanum tuberosum	Q10998	leaf	dry extract	13.1	mg	measured	treated
+leaf-24	Solanum tuberosum	Q10998	leaf	dry extract	12.0	mg	measured	treated

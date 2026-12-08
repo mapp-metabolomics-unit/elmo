@@ -1,0 +1,5 @@
+label	ontology_curie	ontology_iri	ontology_label
+mg	UO:0000022	http://purl.obolibrary.org/obo/UO_0000022	milligram
+g	UO:0000021	http://purl.obolibrary.org/obo/UO_0000021	gram
+µL	UO:0000101	http://purl.obolibrary.org/obo/UO_0000101	microliter
+mL	UO:0000098	http://purl.obolibrary.org/obo/UO_0000098	milliliter

@@ -38,14 +38,16 @@ fn paste_delimiter(input: &str) -> u8 {
 }
 
 fn migrate_header(rows: &mut [Vec<String>]) {
-    if let Some(header) = rows.first_mut() {
+    if let Some(header) = rows.first_mut()
+        && !crate::sample_sheet::is_sample_header(header)
+    {
         for name in header.iter_mut().filter(|name| *name == "source_taxon") {
             *name = "taxon_scientific_name".into();
         }
     }
 }
 
-/// Reads delimited metadata and normalizes its scientific-name header.
+/// Reads delimited metadata and normalizes the legacy acquisition taxon header.
 ///
 /// # Errors
 ///

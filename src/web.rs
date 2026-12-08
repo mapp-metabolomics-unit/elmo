@@ -9,11 +9,12 @@ mod view;
 use crate::batch::{self, Undo};
 use crate::{
     editor::{
-        TaxonGroup, VerifiedSheet, WikidataResolutions, lookup_terms,
+        TaxonGroup, VerifiedSheet, WikidataResolutions, draft_findings, lookup_terms,
         review_export_with_text_columns,
     },
     import,
-    sheet::{self, Finding, Sheet},
+    sample_sheet::{self, UNDETERMINED, amount_companions},
+    sheet::{Finding, Sheet},
     wikidata,
 };
 use futures::{
@@ -23,7 +24,7 @@ use futures::{
 use gloo_timers::future::TimeoutFuture;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::spawn_local;
-use web_sys::{File, HtmlAnchorElement, HtmlInputElement, HtmlTextAreaElement};
+use web_sys::{File, HtmlAnchorElement, HtmlElement, HtmlTextAreaElement};
 use yew::prelude::*;
 
 const VALIDATION_DEBOUNCE_MS: u32 = 350;
@@ -45,6 +46,15 @@ fn example() -> Sheet {
         sheet.push(row.map(String::from).into());
     }
     sheet
+}
+
+fn initial_sample() -> Sheet {
+    vec![sample_sheet::HEADERS.map(String::from).into()]
+}
+
+fn sample_example() -> Sheet {
+    import::text(include_str!("../examples/sample-sheet.tsv"), Some(b'\t'))
+        .expect("the bundled sample example is TSV")
 }
 
 enum BatchUndo {
@@ -201,6 +211,7 @@ pub enum Message {
     FilenameFirst(usize),
     Clear,
     Example,
+    SampleExample,
     Files(Vec<String>),
     Open(File),
     Loaded(u64, String, Result<Vec<u8>, String>),
@@ -263,6 +274,10 @@ impl Workbench {
         self.file_read.handle.is_some() || self.book.is_some()
     }
 
+    fn is_sample(&self) -> bool {
+        sample_sheet::is_sample_header(&self.sheet[0])
+    }
+
     fn checking(&self) -> bool {
         self.validation.handle.is_some()
     }
@@ -313,7 +328,7 @@ impl Workbench {
         self.validation.cancel();
         self.download = None;
         self.wikidata_groups.clear();
-        self.findings = sheet::validate_with_text_columns(&self.sheet, &self.text_columns);
+        self.findings = draft_findings(&self.sheet, &self.text_columns);
         if !self.findings.is_empty() {
             self.notice = "Correct the highlighted fields to continue.".into();
             return;
@@ -402,7 +417,7 @@ impl Workbench {
         self.filters
             .project(&self.sheet, verified, self.pinned, &mut self.visible_rows);
         if let Some(sort) = self.sort {
-            let text = !self.is_study_column(sort.column) || self.text_columns[sort.column];
+            let text = self.cell_is_text(sort.column);
             sort.apply(&self.sheet, verified, text, &mut self.visible_rows);
         }
         if let (Some(previous), Some(row)) = (previous, self.pinned)
@@ -662,7 +677,18 @@ impl Workbench {
         column: usize,
         value: String,
     ) -> bool {
-        if self.sheet[row].get(column) == Some(&value) {
+        let companions = if row > 0 {
+            amount_companions(&self.sheet[0], column, &value)
+        } else {
+            [None; 2]
+        };
+        if self.sheet[row].get(column) == Some(&value)
+            && companions.into_iter().flatten().all(|column| {
+                self.sheet[row]
+                    .get(column)
+                    .is_some_and(|cell| cell == UNDETERMINED)
+            })
+        {
             return false;
         }
         if row > 0
@@ -684,6 +710,14 @@ impl Workbench {
             fields.resize(column + 1, String::new());
         }
         fields[column] = value;
+        for companion in companions.into_iter().flatten() {
+            if fields.len() <= companion {
+                fields.resize_with(companion + 1, String::new);
+            }
+            if fields[companion] != UNDETERMINED {
+                fields[companion] = UNDETERMINED.into();
+            }
+        }
         self.changed(context);
         true
     }
@@ -841,7 +875,10 @@ impl Workbench {
     }
 
     fn declare_text(&mut self, context: &Context<Self>, column: usize, declared: bool) -> bool {
-        if !self.is_study_column(column) || self.text_columns[column] == declared {
+        if self.is_sample()
+            || !self.is_study_column(column)
+            || self.text_columns[column] == declared
+        {
             return false;
         }
         self.text_columns[column] = declared;
@@ -1093,7 +1130,15 @@ impl Component for Workbench {
             Message::RemoveRow(row) => self.remove_row(context, row),
             Message::RemoveColumn(column) => self.remove_column(context, column),
             Message::Example => self.start_over(context, example),
-            Message::Clear => self.start_over(context, initial),
+            Message::SampleExample => self.start_over(context, sample_example),
+            Message::Clear => self.start_over(
+                context,
+                if self.is_sample() {
+                    initial_sample
+                } else {
+                    initial
+                },
+            ),
             Message::Files(names) => self.add_files(context, names),
             Message::Open(file) => self.open_file(context, file),
             Message::Paste => self.use_paste(context),
@@ -1128,7 +1173,7 @@ impl Component for Workbench {
         if let Some((row, column)) = self.focus.take()
             && let Some(input) = document()
                 .get_element_by_id(&cell_id(row, column))
-                .and_then(|element| element.dyn_into::<HtmlInputElement>().ok())
+                .and_then(|element| element.dyn_into::<HtmlElement>().ok())
         {
             let _ = input.focus();
         }
