@@ -88,3 +88,21 @@ Columns open at compact estimated widths. An explicit fit measures the header an
 | Component closes | Release resources | Release pointer capture |
 
 For a browser check, drag a header edge past its neighbor and release. The neighbor keeps its width. On a focused separator, Right followed by Left returns to the starting width away from the bounds. Enter restores the current fitted width even after the cell contents change. A cancelled drag leaves the previous width in place. At 150% zoom, a 24-pixel drag changes the base width by 16 pixels. The generated identifier supports the same gestures and has no cell editor or remove action.
+
+## Sample sheet submission
+
+A MAPP link opens the sample editor with the batch's last registered sheet, if any. The workbench holds the fragment token in memory and posts it only in request bodies. Section links scroll without changing the fragment. The verified download snapshot is the upload payload.
+
+| Event or job | Standalone | Loading link | Open batch | Sending | Polling | Unavailable |
+| --- | --- | --- | --- | --- | --- | --- |
+| Open page | Initialize the acquisition checker without contacting MAPP | Initialize sample headers and start a bounded load | — | — | — | — |
+| Initial load completes | Ignore | Open the batch and import its registered sheet, or show an invalid link or connection error | Ignore | Ignore | Ignore | Ignore |
+| Edit, import or validate | Use the workbench tables | Editor hidden | Use the workbench tables | Editor inert | Editor inert | Editor hidden for link errors. After an uncertain send, allow local edits |
+| Download verified sheet or labels | Verified sheet only | Unavailable | Verified sheet and any available labels | Available labels only | Available labels only | With a retained batch, allow local downloads |
+| Send | Unavailable | Unavailable | Require no active import, permission from MAPP, sample headers and a verified snapshot | Ignore | Ignore | Unavailable |
+| Send reply or deadline | Ignore | Ignore | Ignore | Acceptance starts polling for its job number. Refusal displays its reason and restores the editor. An uncertain send tells the client to reopen the link before sending again | Ignore | Ignore |
+| Poll tick or reply | Ignore | Ignore | Ignore | Ignore | Load every two seconds without overlapping requests. Continue for another job, a pending job or a transient error. A matching terminal job refreshes the batch, and success also reloads the registered sheet. Invalid links stop polling and hide the editor | Ignore |
+| Poll deadline | Ignore | Ignore | Ignore | Ignore | Keep the visible sheet and labels, restore editing and direct the client to reopen the link for the outcome | Ignore |
+| Close workbench | Release editor resources | Cancel the load | Release editor resources | Cancel the request | Cancel the timer and request | Release editor resources |
+
+Opening a batch whose latest job is pending shows its status with sending disabled. A terminal job loaded on open shows its result. A server sheet replacement invalidates the editor caches and resets its dirty flag. A refused or failed job leaves the draft untouched. Operation numbers reject stale UI responses. Polling also matches the server's job number and uses a three-minute monotonic deadline.

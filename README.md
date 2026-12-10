@@ -12,6 +12,8 @@ Open **[mapp-metabolomics-unit.github.io/elmo](https://mapp-metabolomics-unit.gi
 
 Import an `XLSX`, `CSV` or `TSV` sheet, paste a table with its headers, or select acquisition files to add their names. Load either synthetic example to explore the workbench. **Download TSV** becomes available when the sheet passes.
 
+A sample sheet link from MAPP opens the same workbench with a **Send to MAPP** button for your batch. Send the sheet after validation to see the registration result and optionally download labels.
+
 ### Sample sheet
 
 Use one row per tube. See the [synthetic leaf extract example](examples/sample-sheet.tsv).
@@ -39,7 +41,7 @@ Native callers can run `elmo::sample_sheet::check` on the downloaded `TSV`. The 
 | `taxon_wikidata_qid` | Filled by an exact match on Wikidata’s [taxon name (`P225`)](https://www.wikidata.org/wiki/Property:P225), for example [`Q10998`](https://www.wikidata.org/wiki/Q10998) for *Solanum tuberosum* |
 | Study columns | A unique header, a value in every cell and one consistent type |
 
-Sheets stay in the browser. Only scientific names are sent to Wikidata.
+In the standalone checker, sheets stay in the browser. Only scientific names are sent to Wikidata.
 
 Sorting, filters, zoom and column widths change the view. The download keeps every row in its original order. Suggestions for similar taxon names, duplicated columns, composite columns and rare spellings wait for your decision before anything changes.
 
