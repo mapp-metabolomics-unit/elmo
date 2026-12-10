@@ -1,6 +1,7 @@
 mod bulk;
 mod fit;
 mod grid;
+mod mapp;
 mod quality;
 mod suggestions;
 mod types;
@@ -170,6 +171,7 @@ pub struct Workbench {
     batch: bulk::Draft,
     undo: Option<BatchUndo>,
     download: Option<VerifiedSheet>,
+    submission: Option<mapp::Submission>,
     paste: NodeRef,
     book: Option<(Vec<u8>, Vec<String>)>,
     filters: grid::Filters,
@@ -222,6 +224,11 @@ pub enum Message {
     WikidataWaiting(u64, u32, usize),
     Cancel,
     Download,
+    SendToMapp,
+    DownloadLabels,
+    BatchLoaded(u64, Option<crate::submission::LoadReply>),
+    SheetSent(u64, Option<crate::submission::SendReply>),
+    RegistrationChecked(u64, Option<crate::submission::LoadReply>),
     Filter(usize, String),
     SortColumn(usize),
     ClearFilters,
@@ -251,16 +258,20 @@ fn confirm(message: &str) -> bool {
 fn cell_id(row: usize, column: usize) -> String {
     format!("cell-{row}-{column}")
 }
-fn download(text: &str) -> Result<(), wasm_bindgen::JsValue> {
+fn tsv_blob(text: &str) -> Result<web_sys::Blob, wasm_bindgen::JsValue> {
     let parts = js_sys::Array::new();
     parts.push(&text.into());
     let options = web_sys::BlobPropertyBag::new();
     options.set_type("text/tab-separated-values;charset=utf-8");
-    let blob = web_sys::Blob::new_with_str_sequence_and_options(&parts, &options)?;
+    web_sys::Blob::new_with_str_sequence_and_options(&parts, &options)
+}
+
+fn download(text: &str, filename: &str) -> Result<(), wasm_bindgen::JsValue> {
+    let blob = tsv_blob(text)?;
     let anchor: HtmlAnchorElement = document().create_element("a")?.dyn_into()?;
     let url = web_sys::Url::create_object_url_with_blob(&blob)?;
     anchor.set_href(&url);
-    anchor.set_download("mapp_metadata.tsv");
+    anchor.set_download(filename);
     anchor.click();
     spawn_local(async move {
         TimeoutFuture::new(1000).await;
@@ -865,7 +876,7 @@ impl Workbench {
 
     fn download_verified(&mut self) -> bool {
         if let Some(text) = &self.download {
-            if download(&text.tsv).is_err() {
+            if download(&text.tsv, "mapp_metadata.tsv").is_err() {
                 self.notice = "The browser could not start the download.".into();
             } else {
                 self.dirty = false;
@@ -1046,7 +1057,12 @@ impl Component for Workbench {
     type Message = Message;
     type Properties = ();
     fn create(context: &Context<Self>) -> Self {
-        let sheet = initial();
+        let submission = mapp::Submission::from_location();
+        let sheet = if submission.is_some() {
+            initial_sample()
+        } else {
+            initial()
+        };
         let fitted_widths = grid::fitted_widths(&sheet);
         let mut workbench = Self {
             manual_widths: vec![None; fitted_widths.len()],
@@ -1064,6 +1080,7 @@ impl Component for Workbench {
             batch: bulk::Draft::default(),
             undo: None,
             download: None,
+            submission,
             paste: NodeRef::default(),
             book: None,
             filters: grid::Filters::default(),
@@ -1082,10 +1099,19 @@ impl Component for Workbench {
             dirty: false,
         };
         workbench.validate(context);
+        if let Some(submission) = &mut workbench.submission {
+            submission.load(context);
+        }
         workbench
     }
     fn update(&mut self, context: &Context<Self>, message: Message) -> bool {
         match message {
+            Message::BatchLoaded(number, reply) => self.finish_mapp_load(context, number, reply),
+            Message::SheetSent(number, reply) => self.finish_mapp_send(context, number, reply),
+            Message::RegistrationChecked(number, reply) => {
+                self.finish_mapp_poll(context, number, reply)
+            }
+            Message::DownloadLabels => self.download_labels(),
             Message::Cancel => self.cancel_import(),
             Message::Loaded(number, filename, result) => {
                 self.finish_file_read(context, number, &filename, result)
@@ -1097,7 +1123,8 @@ impl Component for Workbench {
             Message::Worksheet(name) => self.choose_worksheet(context, &name),
             Message::Scroll(bucket) => self.scroll(bucket),
             Message::LeaveCell(row) => self.leave_cell(row),
-            _ if self.importing() => false,
+            _ if self.importing() || self.submission_inert() => false,
+            Message::SendToMapp => self.send_to_mapp(context),
             Message::SelectTypeColumn(column) => {
                 self.type_column = Some(column);
                 true

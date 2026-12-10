@@ -21,6 +21,7 @@ pub mod sample_sheet;
 pub mod sheet;
 #[cfg(any(target_arch = "wasm32", test))]
 mod sorting;
+pub mod submission;
 #[cfg(all(test, not(target_arch = "wasm32")))]
 #[path = "web/suggestion_names.rs"]
 mod suggestion_names;

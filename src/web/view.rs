@@ -5,6 +5,7 @@ use crate::sheet::{Finding, FindingKind};
 use crate::sorting::Direction;
 use std::collections::{HashMap, HashSet};
 use std::ops::Range;
+use wasm_bindgen::JsCast;
 use web_sys::{HtmlInputElement, HtmlSelectElement};
 use yew::html::Scope;
 use yew::prelude::*;
@@ -14,16 +15,24 @@ type Marks = HashMap<(usize, usize), &'static str>;
 
 impl Workbench {
     pub(super) fn workbench(&self, context: &Context<Self>) -> Html {
+        let keep_fragment = self.submission.is_some();
+        let show_editor = self.show_editor();
+        let inert = self.submission_inert().then_some("");
         html! { <>
-            <a class="skip-link" href="#editor">{"Skip to sheet"}</a>
-            {app_bar()}
+            if show_editor {
+                <a class="skip-link" href="#editor" onclick={section_link("editor", keep_fragment)}>{"Skip to sheet"}</a>
+            }
+            {app_bar(keep_fragment, show_editor)}
             <main id="workspace">
-                {self.import_panel(context)}
-                <div class="work-area">
-                    {self.sheet_panel(context)}
-                    {self.validation_panel(context)}
-                </div>
-                {field_guide(self.is_sample())}
+                {self.submission_panel(context)}
+                if show_editor {
+                    {self.import_panel(context)}
+                    <div class="work-area" {inert}>
+                        {self.sheet_panel(context)}
+                        {self.validation_panel(context)}
+                    </div>
+                    {field_guide(self.is_sample())}
+                }
                 <footer>{"MAPP metabolomics unit"}<span>{"elmo / "}<i>{"Tonna galea"}</i></span></footer>
             </main>
         </> }
@@ -52,7 +61,7 @@ impl Workbench {
             Message::Files(names)
         });
         html! {
-            <section class="intake" aria-labelledby="import-heading">
+            <section class="intake" aria-labelledby="import-heading" inert={self.submission_inert().then_some("")}>
                 <div class="import-strip"><div class="import-title"><h2 id="import-heading">{"Start a sheet"}</h2><p>{"TSV, CSV or XLSX"}</p></div>
                     <div class="actions">
                         <label class={classes!("upload", "primary",busy.then_some("disabled"))}>{"Import metadata"}<input aria-label="Import metadata" type="file" accept=".tsv,.csv,.xlsx" onchange={import_file} disabled={busy}/></label>
@@ -207,7 +216,11 @@ impl Workbench {
         html! {
             <section class="panel review" id="review" aria-labelledby="validation-heading">
                 <header class="panel-heading"><h2 id="validation-heading">{"Validation"}</h2></header>
-                <div class="review-controls"><p>{"Cells are checked as you edit. After you pause, the workbench checks each distinct scientific name on Wikidata. Only taxon queries leave this browser."}</p>
+                <div class="review-controls"><p>{if self.submission.is_some() {
+                    "Cells are checked as you edit. After you pause, the workbench checks each distinct scientific name on Wikidata. Use Send to MAPP to submit the verified sheet."
+                } else {
+                    "Cells are checked as you edit. After you pause, the workbench checks each distinct scientific name on Wikidata. Only taxon queries leave this browser."
+                }}</p>
                     <div class="actions"><button class="primary" disabled={busy||self.download.is_none()} onclick={link.callback(|_|Message::Download)}>{"Download TSV"}</button>
                         if self.findings.iter().any(|finding| finding.kind == FindingKind::Warning) {
                             <button disabled={self.checking() || busy} onclick={link.callback(|_|Message::Verify)}>{"Retry lookup"}</button>
@@ -562,12 +575,34 @@ impl<'view> Grid<'view> {
     }
 }
 
-fn app_bar() -> Html {
+fn section_link(section: &'static str, keep_fragment: bool) -> Option<Callback<MouseEvent>> {
+    keep_fragment.then(|| {
+        Callback::from(move |event: MouseEvent| {
+            event.prevent_default();
+            if let Some(target) = super::document().get_element_by_id(section) {
+                target.scroll_into_view();
+                if let Ok(element) = target.dyn_into::<web_sys::HtmlElement>()
+                    && element.set_attribute("tabindex", "-1").is_ok()
+                {
+                    let _ = element.focus();
+                }
+            }
+        })
+    })
+}
+
+fn app_bar(keep_fragment: bool, show_editor: bool) -> Html {
     html! {
         <header class="app-bar"><div class="app-bar-inner">
-            <a href="#workspace" class="wordmark"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none"><rect x="2" y="3" width="20" height="18" rx="3" fill="currentColor"/><path d="M5 8h14M9 8v10M5 13h14" stroke="white" stroke-width="1.5"/></svg>{"elmo"}</a>
+            <a href="#workspace" onclick={section_link("workspace", keep_fragment)} class="wordmark"><svg aria-hidden="true" width="25" height="25" viewBox="0 0 24 24" fill="none"><rect x="2" y="3" width="20" height="20" rx="3" fill="currentColor"/><path d="M5 8h14M9 8v10M5 13h14" stroke="white" stroke-width="1.5"/></svg>{"elmo"}</a>
             <h1>{"Sample sheet workbench"}</h1>
-            <nav aria-label="Workbench sections"><a href="#editor">{"Sheet"}</a><a href="#review">{"Validation"}</a><a href="#guide">{"Field guide"}</a></nav>
+            if show_editor {
+                <nav aria-label="Workbench sections">
+                    <a href="#editor" onclick={section_link("editor", keep_fragment)}>{"Sheet"}</a>
+                    <a href="#review" onclick={section_link("review", keep_fragment)}>{"Validation"}</a>
+                    <a href="#guide" onclick={section_link("guide", keep_fragment)}>{"Field guide"}</a>
+                </nav>
+            }
         </div></header>
     }
 }
